@@ -498,6 +498,13 @@
         .gauge-row input { flex: 1; min-width: 0; }
         .gauge-row button { padding: 0 16px; border: 0; border-radius: 12px; background: #0a4d68; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; }
         .gauge-row button:disabled { opacity: .5; }
+        .color-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .color-pick button { padding: 16px 6px; border: 3px solid transparent; border-radius: 12px; color: #fff; font: inherit; font-size: 18px; font-weight: 700; opacity: .45; cursor: pointer; }
+        .color-pick button small { display: block; font-size: 13px; font-weight: 500; }
+        .color-pick .blue { background: #1d4ed8; }
+        .color-pick .red { background: #dc2626; }
+        .color-pick button.active { opacity: 1; border-color: #111827; }
+        .color-warn { margin-top: 8px; padding: 10px; border-radius: 10px; background: #fee2e2; color: #991b1b; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -627,7 +634,13 @@
                 hour: 'hr',
                 literPerLiter: 'L水/L油',
                 phValue: 'pH值',
-                hardness: '硬度',
+                hardness: '硬度（看水的顏色）',
+                blue: '藍色',
+                blueOk: '合格',
+                red: '紅色',
+                redNg: '不合格',
+                pickColor: '請選水的顏色',
+                redWarn: '硬度不合格：請通知主管，檢查軟水機',
                 standard: '標準',
                 chemicalType: '藥劑類型',
                 amount: '加藥量',
@@ -710,7 +723,13 @@
                 hour: 'giờ',
                 literPerLiter: 'L nước/L dầu',
                 phValue: 'Giá trị pH',
-                hardness: 'Độ cứng',
+                hardness: 'Độ cứng (xem màu nước)',
+                blue: 'Xanh',
+                blueOk: 'Đạt',
+                red: 'Đỏ',
+                redNg: 'Không đạt',
+                pickColor: 'Hãy chọn màu nước',
+                redWarn: 'Không đạt: báo quản lý, kiểm tra máy làm mềm nước',
                 standard: 'Tiêu chuẩn',
                 chemicalType: 'Loại hóa chất',
                 amount: 'Số lượng',
@@ -793,7 +812,13 @@
                 hour: 'ชม.',
                 literPerLiter: 'L น้ำ/L น้ำมัน',
                 phValue: 'ค่า pH',
-                hardness: 'ความกระด้าง',
+                hardness: 'ความกระด้าง (ดูสีน้ำ)',
+                blue: 'น้ำเงิน',
+                blueOk: 'ผ่าน',
+                red: 'แดง',
+                redNg: 'ไม่ผ่าน',
+                pickColor: 'กรุณาเลือกสีน้ำ',
+                redWarn: 'ไม่ผ่าน: แจ้งหัวหน้า ตรวจเครื่องทำน้ำอ่อน',
                 standard: 'มาตรฐาน',
                 chemicalType: 'ประเภทสารเคมี',
                 amount: 'จำนวน',
@@ -1078,11 +1103,12 @@
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">${this.t('hardness')} <span class="required">*</span></label>
-                                    <div class="input-unit">
-                                        <input type="number" id="hardness" class="form-input" placeholder="0" required>
-                                        <span class="unit">ppm</span>
+                                    <input type="hidden" id="hardness">
+                                    <div class="color-pick">
+                                        <button type="button" class="blue" data-v="藍色" onclick="app.pickHardness(this)">${this.t('blue')}<small>${this.t('blueOk')}</small></button>
+                                        <button type="button" class="red" data-v="紅色" onclick="app.pickHardness(this)">${this.t('red')}<small>${this.t('redNg')}</small></button>
                                     </div>
-                                    <div class="helper-text">${this.t('standard')}: <100</div>
+                                    <div class="color-warn" id="hardnessWarn" hidden>${this.t('redWarn')}</div>
                                 </div>
                             </div>
                         `;
@@ -1094,11 +1120,7 @@
                             <div class="form-group">
                                 <label class="form-label">${this.t('chemicalType')} <span class="required">*</span></label>
                                 <select id="type" class="form-select" required>
-                                    <option value="">${this.t('selectType')}</option>
-                                    <option value="阻垢劑">阻垢劑</option>
-                                    <option value="防腐劑">防腐劑</option>
-                                    <option value="除氧劑">除氧劑</option>
-                                    <option value="pH調整劑">pH調整劑</option>
+                                    <option value="阻垢劑" selected>阻垢劑</option>
                                     <option value="其他">其他</option>
                                 </select>
                             </div>
@@ -1106,8 +1128,8 @@
                             <div class="form-group">
                                 <label class="form-label">${this.t('amount')} <span class="required">*</span></label>
                                 <div class="input-unit">
-                                    <input type="number" id="amount" class="form-input" placeholder="0" step="0.1" required>
-                                    <span class="unit">${this.t('liter')}</span>
+                                    <input type="number" id="amount" class="form-input" value="20" min="0" step="0.1" required>
+                                    <span class="unit">ml</span>
                                 </div>
                             </div>
 
@@ -1187,6 +1209,13 @@
                             </div>
                         `;
                 }
+            }
+
+            // 硬度試劑：藍色合格、紅色不合格
+            pickHardness(btn) {
+                document.getElementById('hardness').value = btn.dataset.v;
+                btn.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+                document.getElementById('hardnessWarn').hidden = btn.dataset.v !== '紅色';
             }
 
             // 維修保養選「日檢」「月檢」→ 直接跳到政府檢查的油爐檢點表，不重複填
@@ -1274,6 +1303,11 @@
             async handleSubmit(e) {
                 e.preventDefault();
 
+                if (this.currentType === 'water' && !document.getElementById('hardness').value) {
+                    this.showToast('❌ ' + this.t('pickColor'), 'error');
+                    return;
+                }
+
                 if (this.currentType === 'operation') {
                     const start = parseFloat(document.getElementById('oilStart').value), end = parseFloat(document.getElementById('oilEnd').value);
                     if (end > start) { this.showToast('❌ ' + this.t('oilOrder'), 'error'); return; }
@@ -1336,6 +1370,7 @@
                             if (display) display.style.display = 'none';
                             if (document.getElementById('dataForm') === form) {
                                 if (this.currentType === 'oilin') { document.getElementById('oilinCalc').hidden = true; this.loadTank(); }
+                                if (this.currentType === 'water') this.renderMain();
                                 if (this.currentType === 'maintenance') document.getElementById('nextDateGroup').hidden = true;
                             }
                         }, 1500);
