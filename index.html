@@ -533,6 +533,11 @@
         <!-- Records Section -->
         <div class="records-section">
             <h2 class="section-title" id="recordsTitle">📋 最近運行記錄</h2>
+            <div class="trend-tabs">
+                <button type="button" id="recLive" onclick="loadLatestRecords('live')">正式紀錄</button>
+                <button type="button" id="recDemo" onclick="loadLatestRecords('demo')">2026 教育訓練範例</button>
+            </div>
+            <p id="recNote" class="trend-note"></p>
             <div style="overflow-x: auto;">
                 <table>
                     <thead>
@@ -650,6 +655,7 @@
                 footer4: '今日累計',
                 chartTitle: '油槽刻度趨勢',
                 recordsTitle: '📋 最近運行記錄',
+                recDemoNote: '教育訓練範例：依進油量模擬，不是現場紀錄', recDemoWho: '範例', recOk: '正常',
                 th1: '時間',
                 th2: '操作員',
                 th3: '油量起(L)',
@@ -703,6 +709,7 @@
                 footer4: 'Tích lũy hôm nay',
                 chartTitle: 'Xu hướng mức bồn dầu',
                 recordsTitle: '📋 Hồ sơ vận hành gần đây',
+                recDemoNote: 'Ví dụ đào tạo, không phải số liệu thật', recDemoWho: 'Ví dụ', recOk: 'Bình thường',
                 th1: 'Thời gian',
                 th2: 'Người vận hành',
                 th3: 'Dầu đầu(L)',
@@ -756,6 +763,7 @@
                 footer4: 'สะสมวันนี้',
                 chartTitle: 'แนวโน้มระดับถังน้ำมัน',
                 recordsTitle: '📋 บันทึกการดำเนินงานล่าสุด',
+                recDemoNote: 'ตัวอย่างฝึกอบรม ไม่ใช่ข้อมูลจริง', recDemoWho: 'ตัวอย่าง', recOk: 'ปกติ',
                 th1: 'เวลา',
                 th2: 'ผู้ปฏิบัติงาน',
                 th3: 'น้ำมันเริ่มต้น(L)',
@@ -802,6 +810,8 @@
             
             document.getElementById('chartTitle').textContent = t('chartTitle');
             ['tankTitle', 'trendLive', 'trendDemo'].forEach(k => { document.getElementById(k).textContent = t(k); });
+            document.getElementById('recLive').textContent = t('trendLive');
+            document.getElementById('recDemo').textContent = t('trendDemo');
             document.getElementById('recordsTitle').textContent = t('recordsTitle');
             
             for (let i = 1; i <= 7; i++) {
@@ -878,14 +888,50 @@
             }
         }
         
-        async function loadLatestRecords() {
+        // 教育訓練範例的運行記錄：由同一組油槽模擬資料換算，不寫入正式紀錄
+        // 用水 = 用油 × 約 12（與 M03 範例相同），只列到今天為止
+        async function demoRecords(limit) {
+            const now = new Date(), pad = n => String(n).padStart(2, '0');
+            const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+            const runs = (await fetchTank('getTankTrend', '&mode=demo')).filter(r => r.use > 0);
+            return runs.map((r, i) => {
+                const oil = Math.round(r.use * 1000), end = Math.round(r.level * 1000);
+                const water = Math.round(r.use * 12 * (1 + 0.05 * Math.sin((i + 1) * 1.7)) * 10) * 100;
+                return { d: r.d, start: end + oil, end, water, ratio: (water / oil).toFixed(2) };
+            }).filter(r => r.d <= today).reverse().slice(0, limit);
+        }
+
+        let recMode = null; // 使用者選的；null = 自動（有正式紀錄看正式，沒有就看範例）
+
+        async function loadLatestRecords(mode) {
             if (GOOGLE_SCRIPT_URL.includes('請換成')) return;
+            if (mode) recMode = mode;
+            const note = document.getElementById('recNote');
+            const show = m => {
+                document.getElementById('recLive').classList.toggle('active', m === 'live');
+                document.getElementById('recDemo').classList.toggle('active', m === 'demo');
+                note.className = 'trend-note ' + m;
+                note.textContent = m === 'demo' ? t('recDemoNote') : '';
+            };
+            const showDemo = async () => {
+                const rows = await demoRecords(10);
+                show('demo');
+                document.getElementById('recordsTbody').innerHTML = rows.map(r => `<tr>
+                        <td>${r.d}</td><td>${t('recDemoWho')}</td>
+                        <td>${r.start.toLocaleString()}</td><td>${r.end.toLocaleString()}</td><td>${r.water.toLocaleString()}</td>
+                        <td><strong>${r.ratio}</strong></td>
+                        <td><span class="badge badge-success">${t('recOk')}</span></td>
+                    </tr>`).join('');
+            };
             try {
-                const res = await fetch(GOOGLE_SCRIPT_URL + '?action=getLatestRecords&type=operation&limit=10');
+                if (recMode === 'demo') return await showDemo();
+                const res = await fetch(GOOGLE_SCRIPT_URL + '?action=getLatestRecords&type=operation&limit=200');
                 const json = await res.json();
                 if (!json.success) throw new Error(json.message);
                 
-                const records = json.data || [];
+                const records = (json.data || []).filter(r => r['工號'] !== '範例').slice(0, 10);
+                if (!records.length && !recMode) return await showDemo();
+                show('live');
                 const tbody = document.getElementById('recordsTbody');
                 
                 if (records.length === 0) {

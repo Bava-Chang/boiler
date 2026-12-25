@@ -605,6 +605,9 @@
                 lastIn: '上次進油',
                 tankFail: '讀不到油槽資料',
                 careItems: '保養項目',
+                care: '定期保養',
+                careHint: '例：清潔噴嘴、清洗油過濾器',
+                repairHint: '例：油溫控制器故障，已更換',
                 boilerDaily: '油爐日檢',
                 boilerDailyWhen: '開爐前',
                 boilerMonthly: '油爐月檢',
@@ -685,6 +688,9 @@
                 lastIn: 'Lần nhận trước',
                 tankFail: 'Không đọc được dữ liệu bồn',
                 careItems: 'Hạng mục bảo dưỡng',
+                care: 'Bảo dưỡng định kỳ',
+                careHint: 'VD: vệ sinh vòi phun, rửa lọc dầu',
+                repairHint: 'VD: bộ điều khiển nhiệt độ dầu hỏng, đã thay',
                 boilerDaily: 'Lò dầu - ngày',
                 boilerDailyWhen: 'Trước khi chạy lò',
                 boilerMonthly: 'Lò dầu - tháng',
@@ -765,6 +771,9 @@
                 lastIn: 'รับครั้งก่อน',
                 tankFail: 'อ่านข้อมูลถังไม่ได้',
                 careItems: 'รายการบำรุงรักษา',
+                care: 'บำรุงรักษาตามรอบ',
+                careHint: 'เช่น ทำความสะอาดหัวฉีด ล้างไส้กรองน้ำมัน',
+                repairHint: 'เช่น ตัวควบคุมอุณหภูมิน้ำมันเสีย เปลี่ยนแล้ว',
                 boilerDaily: 'เตาน้ำมัน รายวัน',
                 boilerDailyWhen: 'ก่อนเดินเตา',
                 boilerMonthly: 'เตาน้ำมัน รายเดือน',
@@ -1158,6 +1167,7 @@
                                 <label class="form-label">${this.t('maintenanceType')} <span class="required">*</span></label>
                                 <select id="type" class="form-select" required onchange="app.onMaintenanceTypeChange(this)">
                                     <option value="">${this.t('selectType')}</option>
+                                    <option value="定期保養">${this.t('care')}</option>
                                     <option value="日檢">${this.t('dailyCheck')}</option>
                                     <option value="週檢">${this.t('weeklyCheck')}</option>
                                     <option value="月檢">${this.t('monthlyCheck')}</option>
@@ -1190,6 +1200,7 @@
                 document.getElementById('nextDateGroup').hidden = !showNext;
                 if (!showNext) document.getElementById('nextDate').value = '';
                 document.getElementById('itemsLabel').textContent = this.t(showNext ? 'careItems' : 'items');
+                document.getElementById('items').placeholder = !select.value ? '' : this.t(isRepair ? 'repairHint' : 'careHint');
             }
 
             openGov(key) {
