@@ -470,7 +470,6 @@
         }
     
         /* 政府檢查 */
-        .type-selector .type-btn:nth-child(5) { grid-column: 1 / -1; }
         .gov-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
         .gov-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 2px solid #e5e7eb; border-radius: 12px; background: #fff; color: #1f2937; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
         .gov-btn small { font-size: 12px; font-weight: 400; color: #6b7280; }
@@ -480,6 +479,21 @@
         .gov-frame iframe { position: relative; width: 100%; height: 100%; border: 0; }
         .gov-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #6b7280; }
         .gov-open { display: block; padding: 14px; text-align: center; color: #0a4d68; font-weight: 500; }
+            /* 油槽 */
+        .tank-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .tank-num { font-size: 36px; font-weight: 900; color: #088395; }
+        .tank-tag { padding: 6px 14px; border-radius: 20px; font-weight: 700; background: #e5e7eb; color: #374151; }
+        .tank-tag.order { background: #dc2626; color: #fff; }
+        .tank-tag.can { background: #fde68a; color: #78350f; }
+        .tank-bar { position: relative; height: 16px; margin: 12px 0; border-radius: 8px; background: rgba(127,140,155,.25); }
+        .tank-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: linear-gradient(90deg, #088395, #05bfdb); }
+        .tank-bar u { position: absolute; top: -4px; bottom: -4px; width: 3px; background: #ef4444; }
+        .tank-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .tank-grid small { display: block; opacity: .7; }
+        .tank-empty { padding: 6px 0; opacity: .8; }
+        .tank-card { margin-bottom: 20px; padding: 14px; border: 1px solid #dbe4ea; border-radius: 14px; }
+        .oilin-calc { margin: 0 0 16px; padding: 12px; border-radius: 12px; background: #e6f6f8; color: #0a4d68; font-weight: 700; text-align: center; }
+        .oilin-calc.bad { background: #fee2e2; color: #991b1b; }
     </style>
 </head>
 <body>
@@ -503,6 +517,34 @@
             { key: 'tankMonthly',   icon: '🛢️', form: '儲油槽月點檢(月)' }
         ];
         const govUrl = f => INSPECTION_URL + '?formName=' + encodeURIComponent(f.form);
+
+        // 油槽：1 刻度 = 1 公秉 = 1000 公升
+        async function fetchTank(action, extra) {
+            const res = await fetch(GOOGLE_SCRIPT_URL + '?action=' + action + (extra || ''));
+            const json = await res.json();
+            if (!json.success) throw new Error(json.message);
+            return json.data;
+        }
+
+        function tankHtml(s, t) {
+            if (!s.hasData) return `<div class="tank-empty">${t('noTank')}</div>`;
+            const key = { order: 'adOrder', can: 'adCan', full: 'adFull' }[s.advice];
+            const pct = v => Math.min(100, Math.max(0, v / s.capacity * 100));
+            const cell = (k, v) => `<div><small>${t(k)}</small><b>${v}</b></div>`;
+            return `
+                <div class="tank-top">
+                    <div><span class="tank-num">${s.level}</span> / ${s.capacity} ${t('mark')}</div>
+                    <span class="tank-tag ${s.advice}">${t(key)}</span>
+                </div>
+                <div class="tank-bar"><i style="width:${pct(s.level)}%"></i><u style="left:${pct(s.reorder)}%"></u></div>
+                <div class="tank-grid">
+                    ${cell('daysLeft', s.daysLeft == null ? '—' : s.daysLeft + ' ' + t('days'))}
+                    ${cell('avgUse', s.avgUse ? s.avgUse + ' ' + t('kl') : '—')}
+                    ${cell('reorder', s.reorder + ' ' + t('mark'))}
+                    ${cell('maxOrder', s.maxOrder + ' ' + t('kl'))}
+                    ${cell('lastIn', s.lastIn.date + '　' + s.lastIn.qty + ' ' + t('kl'))}
+                </div>`;
+        }
 
         // 員工資料庫
         const EMPLOYEE_DATABASE = {
@@ -534,6 +576,27 @@
                 chemicalRecord: '💊 加藥記錄',
                 maintenance: '🔧 維修保養',
                 gov: '🏛️ 政府檢查',
+                oilin: '🛢️ 進油點收',
+                tankLevel: '油槽刻度',
+                kl: '公秉',
+                gBefore: '進油前刻度',
+                gAfter: '進油後刻度',
+                slip: '送貨單量',
+                slipNo: '送貨單號',
+                received: '點收量',
+                diff: '差異',
+                mark: '刻度',
+                noTank: '還沒有進油點收紀錄，點收第一次後就會開始計算',
+                adOrder: '該叫油了',
+                adCan: '可以叫一車',
+                adFull: '還裝不下一車，先不用叫',
+                avgUse: '日均用油',
+                daysLeft: '還可開',
+                days: '天',
+                reorder: '叫油點',
+                maxOrder: '最多可進',
+                lastIn: '上次進油',
+                tankFail: '讀不到油槽資料',
                 careItems: '保養項目',
                 boilerDaily: '油爐日檢',
                 boilerDailyWhen: '開爐前',
@@ -590,6 +653,27 @@
                 chemicalRecord: '💊 Hồ sơ hóa chất',
                 maintenance: '🔧 Bảo trì',
                 gov: '🏛️ Kiểm tra theo luật',
+                oilin: '🛢️ Nhận dầu',
+                tankLevel: 'Mức bồn dầu',
+                kl: 'kL',
+                gBefore: 'Vạch trước khi nhận',
+                gAfter: 'Vạch sau khi nhận',
+                slip: 'Lượng trên phiếu',
+                slipNo: 'Số phiếu',
+                received: 'Lượng nhận',
+                diff: 'Chênh lệch',
+                mark: 'vạch',
+                noTank: 'Chưa có lần nhận dầu nào',
+                adOrder: 'Cần đặt dầu',
+                adCan: 'Có thể đặt một xe',
+                adFull: 'Chưa đủ chỗ cho một xe',
+                avgUse: 'Dùng TB/ngày',
+                daysLeft: 'Còn chạy được',
+                days: 'ngày',
+                reorder: 'Mức đặt dầu',
+                maxOrder: 'Nhận tối đa',
+                lastIn: 'Lần nhận trước',
+                tankFail: 'Không đọc được dữ liệu bồn',
                 careItems: 'Hạng mục bảo dưỡng',
                 boilerDaily: 'Lò dầu - ngày',
                 boilerDailyWhen: 'Trước khi chạy lò',
@@ -646,6 +730,27 @@
                 chemicalRecord: '💊 บันทึกสารเคมี',
                 maintenance: '🔧 บำรุงรักษา',
                 gov: '🏛️ ตรวจตามกฎหมาย',
+                oilin: '🛢️ ตรวจรับน้ำมัน',
+                tankLevel: 'ระดับถังน้ำมัน',
+                kl: 'kL',
+                gBefore: 'ขีดก่อนเติม',
+                gAfter: 'ขีดหลังเติม',
+                slip: 'ปริมาณในใบส่งของ',
+                slipNo: 'เลขที่ใบส่งของ',
+                received: 'ปริมาณที่รับ',
+                diff: 'ส่วนต่าง',
+                mark: 'ขีด',
+                noTank: 'ยังไม่มีบันทึกการรับน้ำมัน',
+                adOrder: 'ต้องสั่งน้ำมันแล้ว',
+                adCan: 'สั่งได้หนึ่งคัน',
+                adFull: 'ยังไม่มีที่พอสำหรับหนึ่งคัน',
+                avgUse: 'ใช้เฉลี่ย/วัน',
+                daysLeft: 'เดินเตาได้อีก',
+                days: 'วัน',
+                reorder: 'จุดสั่งน้ำมัน',
+                maxOrder: 'รับได้สูงสุด',
+                lastIn: 'รับครั้งก่อน',
+                tankFail: 'อ่านข้อมูลถังไม่ได้',
                 careItems: 'รายการบำรุงรักษา',
                 boilerDaily: 'เตาน้ำมัน รายวัน',
                 boilerDailyWhen: 'ก่อนเดินเตา',
@@ -821,6 +926,7 @@
                     { type: 'water', label: this.t('waterQuality') },
                     { type: 'chemical', label: this.t('chemicalRecord') },
                     { type: 'maintenance', label: this.t('maintenance') },
+                    { type: 'oilin', label: this.t('oilin') },
                     { type: 'gov', label: this.t('gov') }
                 ];
 
@@ -873,6 +979,7 @@
                 if (this.currentType === 'gov') return;
 
                 document.getElementById('dataForm').addEventListener('submit', (e) => this.handleSubmit(e));
+                if (this.currentType === 'oilin') this.loadTank();
                 
                 // 如果是運行記錄,監聽輸入變化以計算水煤比
                 if (this.currentType === 'operation') {
@@ -988,6 +1095,42 @@
                             </div>
                         `;
 
+                    case 'oilin':
+                        return `
+                            <div class="form-title">${this.t('oilin')}</div>
+                            <div class="tank-card" id="tankCard">…</div>
+                            <div class="form-group">
+                                <label class="form-label">${this.t('gBefore')} <span class="required">*</span></label>
+                                <div class="input-unit">
+                                    <input type="number" inputmode="decimal" id="gaugeBefore" class="form-input" placeholder="0" min="0" max="30" step="0.01" required oninput="app.updateOilIn()">
+                                    <span class="unit">${this.t('mark')}</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">${this.t('gAfter')} <span class="required">*</span></label>
+                                <div class="input-unit">
+                                    <input type="number" inputmode="decimal" id="gaugeAfter" class="form-input" placeholder="0" min="0" max="30" step="0.01" required oninput="app.updateOilIn()">
+                                    <span class="unit">${this.t('mark')}</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">${this.t('slip')} <span class="required">*</span></label>
+                                <div class="input-unit">
+                                    <input type="number" inputmode="decimal" id="delivered" class="form-input" placeholder="18" min="0" max="30" step="0.01" required oninput="app.updateOilIn()">
+                                    <span class="unit">${this.t('kl')}</span>
+                                </div>
+                            </div>
+                            <div class="oilin-calc" id="oilinCalc" hidden></div>
+                            <div class="form-group">
+                                <label class="form-label">${this.t('slipNo')}</label>
+                                <input type="text" id="slipNo" class="form-input">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">${this.t('note')}</label>
+                                <input type="text" id="note" class="form-input">
+                            </div>
+                        `;
+
                     case 'maintenance':
                         return `
                             <div class="form-title">${this.t('maintenance')}</div>
@@ -1056,6 +1199,26 @@
                 `;
             }
 
+            async loadTank() {
+                let html;
+                try { html = tankHtml(await fetchTank('getTankStatus'), k => this.t(k)); }
+                catch (err) { html = `<div class="tank-empty">${this.t('tankFail')}</div>`; }
+                const card = document.getElementById('tankCard');
+                if (card) card.innerHTML = html;
+            }
+
+            // 點收量 = 進油後 − 進油前，跟送貨單比對
+            updateOilIn() {
+                const v = id => parseFloat(document.getElementById(id).value);
+                const b = v('gaugeBefore'), a = v('gaugeAfter'), d = v('delivered');
+                const box = document.getElementById('oilinCalc');
+                box.hidden = isNaN(b) || isNaN(a);
+                if (box.hidden) return;
+                const got = Math.round((a - b) * 100) / 100, diff = Math.round((got - d) * 100) / 100;
+                box.textContent = `${this.t('received')} ${got} ${this.t('kl')}` + (isNaN(d) ? '' : `　${this.t('diff')} ${diff > 0 ? '+' : ''}${diff}`);
+                box.classList.toggle('bad', got <= 0 || a > 30 || Math.abs(diff) > 0.5);
+            }
+
             async handleSubmit(e) {
                 e.preventDefault();
                 
@@ -1114,6 +1277,10 @@
                             this.formData = {};
                             const display = document.getElementById('waterFuelDisplay');
                             if (display) display.style.display = 'none';
+                            if (document.getElementById('dataForm') === form) {
+                                if (this.currentType === 'oilin') { document.getElementById('oilinCalc').hidden = true; this.loadTank(); }
+                                if (this.currentType === 'maintenance') document.getElementById('nextDateGroup').hidden = true;
+                            }
                         }, 1500);
                     } else {
                         console.error('後端錯誤:', result.message);
@@ -1137,6 +1304,8 @@
                         return ['ph', 'hardness'];
                     case 'chemical':
                         return ['type', 'amount', 'note'];
+                    case 'oilin':
+                        return ['gaugeBefore', 'gaugeAfter', 'delivered', 'slipNo', 'note'];
                     case 'maintenance':
                         return ['type', 'items', 'nextDate'];
                     default:
