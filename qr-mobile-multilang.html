@@ -494,6 +494,10 @@
         .tank-card { margin-bottom: 20px; padding: 14px; border: 1px solid #dbe4ea; border-radius: 14px; }
         .oilin-calc { margin: 0 0 16px; padding: 12px; border-radius: 12px; background: #e6f6f8; color: #0a4d68; font-weight: 700; text-align: center; }
         .oilin-calc.bad { background: #fee2e2; color: #991b1b; }
+        .gauge-row { display: flex; gap: 8px; margin-top: 12px; }
+        .gauge-row input { flex: 1; min-width: 0; }
+        .gauge-row button { padding: 0 16px; border: 0; border-radius: 12px; background: #0a4d68; color: #fff; font: inherit; font-weight: 700; white-space: nowrap; }
+        .gauge-row button:disabled { opacity: .5; }
     </style>
 </head>
 <body>
@@ -527,7 +531,7 @@
         }
 
         function tankHtml(s, t) {
-            if (!s.hasData) return `<div class="tank-empty">${t('noTank')}</div>`;
+            if (!s.hasData) return `<div class="tank-empty">${t('noTank')}</div>` + (s.lastIn ? `<div class="tank-empty">${t('lastIn')}　<b>${s.lastIn.date}　${s.lastIn.qty} ${t('kl')}</b></div>` : '');
             const key = { order: 'adOrder', can: 'adCan', full: 'adFull' }[s.advice];
             const pct = v => Math.min(100, Math.max(0, v / s.capacity * 100));
             const cell = (k, v) => `<div><small>${t(k)}</small><b>${v}</b></div>`;
@@ -586,7 +590,10 @@
                 received: '點收量',
                 diff: '差異',
                 mark: '刻度',
-                noTank: '還沒有進油點收紀錄，點收第一次後就會開始計算',
+                noTank: '先抄一次目前刻度，就開始計算何時叫油',
+                gaugeNow: '目前刻度',
+                gaugeSave: '抄刻度存檔',
+                oilOrder: '油量訖不能大於油量起（用油＝起－訖）',
                 adOrder: '該叫油了',
                 adCan: '可以叫一車',
                 adFull: '還裝不下一車，先不用叫',
@@ -663,7 +670,10 @@
                 received: 'Lượng nhận',
                 diff: 'Chênh lệch',
                 mark: 'vạch',
-                noTank: 'Chưa có lần nhận dầu nào',
+                noTank: 'Ghi vạch hiện tại một lần để bắt đầu tính',
+                gaugeNow: 'Vạch hiện tại',
+                gaugeSave: 'Lưu vạch',
+                oilOrder: 'Dầu cuối không được lớn hơn dầu đầu',
                 adOrder: 'Cần đặt dầu',
                 adCan: 'Có thể đặt một xe',
                 adFull: 'Chưa đủ chỗ cho một xe',
@@ -740,7 +750,10 @@
                 received: 'ปริมาณที่รับ',
                 diff: 'ส่วนต่าง',
                 mark: 'ขีด',
-                noTank: 'ยังไม่มีบันทึกการรับน้ำมัน',
+                noTank: 'จดขีดปัจจุบันหนึ่งครั้งเพื่อเริ่มคำนวณ',
+                gaugeNow: 'ขีดปัจจุบัน',
+                gaugeSave: 'บันทึกขีด',
+                oilOrder: 'น้ำมันสิ้นสุดต้องไม่มากกว่าเริ่มต้น',
                 adOrder: 'ต้องสั่งน้ำมันแล้ว',
                 adCan: 'สั่งได้หนึ่งคัน',
                 adFull: 'ยังไม่มีที่พอสำหรับหนึ่งคัน',
@@ -1098,7 +1111,13 @@
                     case 'oilin':
                         return `
                             <div class="form-title">${this.t('oilin')}</div>
-                            <div class="tank-card" id="tankCard">…</div>
+                            <div class="tank-card">
+                                <div id="tankCard">…</div>
+                                <div class="gauge-row">
+                                    <input type="number" inputmode="decimal" id="gaugeNow" class="form-input" min="0" max="30" step="0.01" placeholder="${this.t('gaugeNow')}">
+                                    <button type="button" id="gaugeBtn" onclick="app.saveGauge()">${this.t('gaugeSave')}</button>
+                                </div>
+                            </div>
                             <div class="form-group">
                                 <label class="form-label">${this.t('gBefore')} <span class="required">*</span></label>
                                 <div class="input-unit">
@@ -1207,6 +1226,28 @@
                 if (card) card.innerHTML = html;
             }
 
+            // 只抄目前刻度，作為推算起點
+            async saveGauge() {
+                const input = document.getElementById('gaugeNow'), btn = document.getElementById('gaugeBtn');
+                const v = parseFloat(input.value);
+                if (isNaN(v) || v < 0 || v > 30) { this.showToast('❌ 0～30', 'error'); return; }
+                btn.disabled = true;
+                try {
+                    const res = await fetch(GOOGLE_SCRIPT_URL, { method: 'POST', body: JSON.stringify({
+                        type: 'gauge',
+                        data: { gaugeNow: input.value, operator: this.currentUser.name, employeeId: this.currentUser.id },
+                        timestamp: new Date().toISOString()
+                    }) });
+                    const json = await res.json();
+                    if (!json.success) throw new Error(json.message);
+                    input.value = '';
+                    this.showToast(this.t('submitSuccess'), 'success');
+                    await this.loadTank();
+                } catch (err) {
+                    this.showToast(this.t('submitError') + ' (' + err.message + ')', 'error');
+                } finally { btn.disabled = false; }
+            }
+
             // 點收量 = 進油後 − 進油前，跟送貨單比對
             updateOilIn() {
                 const v = id => parseFloat(document.getElementById(id).value);
@@ -1221,7 +1262,12 @@
 
             async handleSubmit(e) {
                 e.preventDefault();
-                
+
+                if (this.currentType === 'operation') {
+                    const start = parseFloat(document.getElementById('oilStart').value), end = parseFloat(document.getElementById('oilEnd').value);
+                    if (end > start) { this.showToast('❌ ' + this.t('oilOrder'), 'error'); return; }
+                }
+
                 const submitBtn = document.getElementById('submitBtn');
                 submitBtn.classList.add('loading');
                 submitBtn.disabled = true;

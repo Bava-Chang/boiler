@@ -569,7 +569,7 @@
         }
 
         function tankHtml(s, t) {
-            if (!s.hasData) return `<div class="tank-empty">${t('noTank')}</div>`;
+            if (!s.hasData) return `<div class="tank-empty">${t('noTank')}</div>` + (s.lastIn ? `<div class="tank-empty">${t('lastIn')}　<b>${s.lastIn.date}　${s.lastIn.qty} ${t('kl')}</b></div>` : '');
             const key = { order: 'adOrder', can: 'adCan', full: 'adFull' }[s.advice];
             const pct = v => Math.min(100, Math.max(0, v / s.capacity * 100));
             const cell = (k, v) => `<div><small>${t(k)}</small><b>${v}</b></div>`;
@@ -608,7 +608,7 @@
                 tankLevel: '油槽刻度',
                 kl: '公秉',
                 mark: '刻度',
-                noTank: '還沒有進油點收紀錄，點收第一次後就會開始計算',
+                noTank: '先抄一次目前刻度，就開始計算何時叫油',
                 adOrder: '該叫油了',
                 adCan: '可以叫一車',
                 adFull: '還裝不下一車，先不用叫',
@@ -622,9 +622,9 @@
                 tankTitle: '油槽與叫油判斷',
                 trendLive: '正式紀錄',
                 trendDemo: '2026 教育訓練範例',
-                demoNote: '教育訓練範例：進油取自採購憑單，每日用油為模擬值，不是現場紀錄',
+                demoNote: '教育訓練範例：進油是真的（採購憑單），用油和刻度是模擬的',
                 liveNote: '依進油點收與運行記錄計算',
-                emptyNote: '還沒有正式的進油點收，先顯示教育訓練範例。',
+                emptyNote: '還沒抄過油槽刻度，先顯示教育訓練範例。',
                 useQty: '用油',
                 inQty: '進油',
                 loginTitle: '油爐管理系統',
@@ -661,7 +661,7 @@
                 tankLevel: 'Mức bồn dầu',
                 kl: 'kL',
                 mark: 'vạch',
-                noTank: 'Chưa có lần nhận dầu nào',
+                noTank: 'Ghi vạch hiện tại một lần để bắt đầu tính',
                 adOrder: 'Cần đặt dầu',
                 adCan: 'Có thể đặt một xe',
                 adFull: 'Chưa đủ chỗ cho một xe',
@@ -677,7 +677,7 @@
                 trendDemo: 'Ví dụ đào tạo 2026',
                 demoNote: 'Ví dụ đào tạo, không phải số liệu thật',
                 liveNote: 'Tính từ phiếu nhận dầu và hồ sơ vận hành',
-                emptyNote: 'Chưa có dữ liệu nhận dầu thật.',
+                emptyNote: 'Chưa ghi vạch bồn dầu. ',
                 useQty: 'Dầu dùng',
                 inQty: 'Dầu nhận',
                 loginTitle: 'Hệ thống quản lý lò dầu',
@@ -714,7 +714,7 @@
                 tankLevel: 'ระดับถังน้ำมัน',
                 kl: 'kL',
                 mark: 'ขีด',
-                noTank: 'ยังไม่มีบันทึกการรับน้ำมัน',
+                noTank: 'จดขีดปัจจุบันหนึ่งครั้งเพื่อเริ่มคำนวณ',
                 adOrder: 'ต้องสั่งน้ำมันแล้ว',
                 adCan: 'สั่งได้หนึ่งคัน',
                 adFull: 'ยังไม่มีที่พอสำหรับหนึ่งคัน',
@@ -730,7 +730,7 @@
                 trendDemo: 'ตัวอย่างฝึกอบรม 2026',
                 demoNote: 'ตัวอย่างฝึกอบรม ไม่ใช่ข้อมูลจริง',
                 liveNote: 'คำนวณจากบันทึกรับน้ำมันและการเดินเตา',
-                emptyNote: 'ยังไม่มีข้อมูลรับน้ำมันจริง',
+                emptyNote: 'ยังไม่ได้จดขีดถังน้ำมัน ',
                 useQty: 'ใช้น้ำมัน',
                 inQty: 'รับน้ำมัน',
                 loginTitle: 'ระบบจัดการเตาน้ำมัน',
@@ -941,12 +941,12 @@
             try {
                 let rows = await fetchTank('getTankTrend', '&mode=' + (mode || 'live'));
                 let empty = false;
-                if (!mode && !rows.length) { empty = true; mode = 'demo'; rows = await fetchTank('getTankTrend', '&mode=demo'); }
+                if (!mode && !rows.some(r => r.level !== null)) { empty = true; mode = 'demo'; rows = await fetchTank('getTankTrend', '&mode=demo'); }
                 mode = mode || 'live';
                 document.getElementById('trendLive').classList.toggle('active', mode === 'live');
                 document.getElementById('trendDemo').classList.toggle('active', mode === 'demo');
                 note.className = 'trend-note ' + mode;
-                note.textContent = (empty ? t('emptyNote') : '') + (mode === 'demo' ? t('demoNote') : (rows.length ? t('liveNote') : t('noTank')));
+                note.textContent = (empty ? t('emptyNote') : '') + (mode === 'demo' ? t('demoNote') : (rows.some(r => r.level !== null) ? t('liveNote') : t('noTank')));
                 drawTrend(rows);
             } catch (err) {
                 console.error('趨勢載入失敗:', err);
@@ -961,7 +961,7 @@
                 data: {
                     labels: rows.map(r => r.d.slice(5).replace('-', '/')),
                     datasets: [
-                        line('level', t('tankLevel'), '#05bfdb', { backgroundColor: 'rgba(5,191,219,0.12)', fill: true }),
+                        line('level', t('tankLevel'), '#05bfdb', { spanGaps: true, backgroundColor: 'rgba(5,191,219,0.12)', fill: true }),
                         line('reorder', t('reorder'), '#ef4444', { borderDash: [5, 4], pointRadius: 0 }),
                         { type: 'bar', label: t('inQty'), data: rows.map(r => r.inQty || null), backgroundColor: '#f59e0b', barThickness: 5 },
                         line('use', t('useQty'), '#a3e635', { borderWidth: 1, pointRadius: 0 })
