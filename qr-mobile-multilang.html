@@ -478,6 +478,8 @@
         .gov-frame { position: relative; height: 75vh; min-height: 520px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
         .gov-frame iframe { position: relative; width: 100%; height: 100%; border: 0; }
         .gov-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #6b7280; }
+        .repair-note { padding: 12px 14px; border-radius: 8px; background: #fff4e5; color: #7a4a00; line-height: 1.7; }
+        .repair-note a { color: #0a4d68; font-weight: 600; }
         .gov-open { display: block; padding: 14px; text-align: center; color: #0a4d68; font-weight: 500; }
             /* 油槽 */
         .tank-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -521,6 +523,11 @@
 
         // 政府檢查：直接嵌入「點檢系統」的表單，欄位與資料都在試算表「點檢表」，兩邊共用同一份
         // form 必須與「點檢表設定」的表單名稱完全相同
+        // 報修系統（EMRS）：故障維修／緊急維修直接開工單到這裡，油爐系統不另外記
+        const REPAIR_URL = 'https://script.google.com/macros/s/AKfycbxFHBGnxkQlTJrd2EEyLPaQihq1fHxz4F7IETtruxJCjDJJV2vNOJLYfj_O2xfY2zxMtQ/exec';
+        const REPAIR_PAGE = 'https://emrs-zeta.vercel.app';
+        const REPAIR_ASSET = '油爐';
+        const isRepairType = v => ['故障維修', '緊急維修'].includes(v);
         const INSPECTION_URL = 'https://script.google.com/macros/s/AKfycbzqXuD2XOVnShMORdN5MxHg7w4Tfvf9aG-g7BJUWheaao1cFD7JxtTk6iHsQ6q4F9o2/exec';
         const GOV_FORMS = [
             { key: 'boilerDaily',   icon: '🔥', form: '鍋爐每日作業檢點表-油爐(事件)' },
@@ -614,7 +621,17 @@
                 careItems: '保養項目',
                 care: '定期保養',
                 careHint: '例：清潔噴嘴、清洗油過濾器',
-                repairHint: '例：油溫控制器故障，已更換',
+                repairHint: '例：點不著火、蒸氣閥漏蒸氣',
+                faultDesc: '故障狀況',
+                faultPart: '故障部位',
+                faultPartHint: '選填，例：燃燒器、給水泵',
+                quality: '是否影響品質',
+                no: '否',
+                yes: '是',
+                repairTo: '送出後會直接進報修系統，設備為「油爐」',
+                openRepair: '開啟報修系統',
+                sendRepair: '送出報修',
+                repairSent: '✅ 已送到報修系統',
                 boilerDaily: '油爐日檢',
                 boilerDailyWhen: '開爐前',
                 boilerMonthly: '油爐月檢',
@@ -703,7 +720,17 @@
                 careItems: 'Hạng mục bảo dưỡng',
                 care: 'Bảo dưỡng định kỳ',
                 careHint: 'VD: vệ sinh vòi phun, rửa lọc dầu',
-                repairHint: 'VD: bộ điều khiển nhiệt độ dầu hỏng, đã thay',
+                repairHint: 'VD: không đánh lửa được, van hơi bị rò',
+                faultDesc: 'Tình trạng hỏng',
+                faultPart: 'Bộ phận hỏng',
+                faultPartHint: 'Không bắt buộc, VD: đầu đốt, bơm nước',
+                quality: 'Ảnh hưởng chất lượng?',
+                no: 'Không',
+                yes: 'Có',
+                repairTo: 'Gửi xong sẽ vào thẳng hệ thống báo sửa, thiết bị: lò dầu (油爐)',
+                openRepair: 'Mở hệ thống báo sửa',
+                sendRepair: 'Gửi báo sửa',
+                repairSent: '✅ Đã gửi đến hệ thống báo sửa',
                 boilerDaily: 'Lò dầu - ngày',
                 boilerDailyWhen: 'Trước khi chạy lò',
                 boilerMonthly: 'Lò dầu - tháng',
@@ -792,7 +819,17 @@
                 careItems: 'รายการบำรุงรักษา',
                 care: 'บำรุงรักษาตามรอบ',
                 careHint: 'เช่น ทำความสะอาดหัวฉีด ล้างไส้กรองน้ำมัน',
-                repairHint: 'เช่น ตัวควบคุมอุณหภูมิน้ำมันเสีย เปลี่ยนแล้ว',
+                repairHint: 'เช่น จุดไฟไม่ติด วาล์วไอน้ำรั่ว',
+                faultDesc: 'อาการที่เสีย',
+                faultPart: 'ส่วนที่เสีย',
+                faultPartHint: 'ไม่บังคับ เช่น หัวเผา ปั๊มน้ำ',
+                quality: 'กระทบคุณภาพหรือไม่',
+                no: 'ไม่',
+                yes: 'ใช่',
+                repairTo: 'เมื่อส่งแล้วจะเข้าระบบแจ้งซ่อมทันที อุปกรณ์: เตาน้ำมัน (油爐)',
+                openRepair: 'เปิดระบบแจ้งซ่อม',
+                sendRepair: 'ส่งแจ้งซ่อม',
+                repairSent: '✅ ส่งเข้าระบบแจ้งซ่อมแล้ว',
                 boilerDaily: 'เตาน้ำมัน รายวัน',
                 boilerDailyWhen: 'ก่อนเดินเตา',
                 boilerMonthly: 'เตาน้ำมัน รายเดือน',
@@ -1207,6 +1244,21 @@
                                 <label class="form-label">${this.t('nextDate')}</label>
                                 <input type="date" id="nextDate" class="form-input">
                             </div>
+
+                            <div id="repairGroup" hidden>
+                                <div class="form-group">
+                                    <label class="form-label">${this.t('faultPart')}</label>
+                                    <input type="text" id="faultPart" class="form-input" placeholder="${this.t('faultPartHint')}">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">${this.t('quality')} <span class="required">*</span></label>
+                                    <select id="qualityImpact" class="form-select">
+                                        <option value="否">${this.t('no')}</option>
+                                        <option value="是">${this.t('yes')}</option>
+                                    </select>
+                                </div>
+                                <div class="repair-note">${this.t('repairTo')}<br><a href="${REPAIR_PAGE}" target="_blank" rel="noopener">↗ ${this.t('openRepair')}</a></div>
+                            </div>
                         `;
                 }
             }
@@ -1224,11 +1276,13 @@
                 if (key) return this.openGov(key);
 
                 // 只有保養才有下次日期；維修是故障，無法預期下次時間
-                const isRepair = ['故障維修', '緊急維修'].includes(select.value);
+                const isRepair = isRepairType(select.value);
                 const showNext = !!select.value && !isRepair;
                 document.getElementById('nextDateGroup').hidden = !showNext;
                 if (!showNext) document.getElementById('nextDate').value = '';
-                document.getElementById('itemsLabel').textContent = this.t(showNext ? 'careItems' : 'items');
+                document.getElementById('itemsLabel').textContent = this.t(isRepair ? 'faultDesc' : showNext ? 'careItems' : 'items');
+                document.getElementById('repairGroup').hidden = !isRepair;
+                document.querySelector('#submitBtn .btn-text').textContent = this.t(isRepair ? 'sendRepair' : 'submit');
                 document.getElementById('items').placeholder = !select.value ? '' : this.t(isRepair ? 'repairHint' : 'careHint');
             }
 
@@ -1300,8 +1354,46 @@
                 box.classList.toggle('bad', got <= 0 || a > 30 || Math.abs(diff) > 0.5);
             }
 
+            // 故障／緊急維修 → 在報修系統開一張「油爐」工單
+            async submitRepair(form) {
+                const val = id => document.getElementById(id).value.trim();
+                const btn = document.getElementById('submitBtn');
+                const issue = val('items');
+                if (!issue) { this.showToast('❌ ' + this.t('faultDesc'), 'error'); return; }
+                btn.classList.add('loading');
+                btn.disabled = true;
+                try {
+                    const res = await fetch(REPAIR_URL, { method: 'POST', body: new URLSearchParams({
+                        action: 'create',
+                        type: 'equipment',
+                        asset: REPAIR_ASSET,
+                        issue: (val('type') === '緊急維修' ? '【緊急】' : '') + issue + '（報修人：' + this.currentUser.name + '）',
+                        owner: '',
+                        qualityImpact: val('qualityImpact'),
+                        faultPart: val('faultPart')
+                    }) });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const json = await res.json();
+                    if (!json.ok) throw new Error(json.error || '');
+                    this.showToast(this.t('repairSent'), 'success');
+                    if (document.getElementById('dataForm') === form) {
+                        form.reset();
+                        this.onMaintenanceTypeChange(document.getElementById('type'));
+                    }
+                } catch (err) {
+                    this.showToast(this.t('submitError') + ' (' + err.message + ')', 'error');
+                } finally {
+                    btn.classList.remove('loading');
+                    btn.disabled = false;
+                }
+            }
+
             async handleSubmit(e) {
                 e.preventDefault();
+
+                if (this.currentType === 'maintenance' && isRepairType(document.getElementById('type').value)) {
+                    return this.submitRepair(document.getElementById('dataForm'));
+                }
 
                 if (this.currentType === 'water' && !document.getElementById('hardness').value) {
                     this.showToast('❌ ' + this.t('pickColor'), 'error');
