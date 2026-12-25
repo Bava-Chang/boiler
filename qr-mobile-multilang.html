@@ -468,6 +468,18 @@
                 grid-template-columns: 1fr;
             }
         }
+    
+        /* 政府檢查 */
+        .type-selector .type-btn:nth-child(5) { grid-column: 1 / -1; }
+        .gov-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+        .gov-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px; border: 2px solid #e5e7eb; border-radius: 12px; background: #fff; color: #1f2937; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+        .gov-btn small { font-size: 12px; font-weight: 400; color: #6b7280; }
+        .gov-btn.active { border-color: #088395; background: #e6f6f8; color: #0a4d68; }
+        .gov-icon { font-size: 22px; }
+        .gov-frame { position: relative; height: 75vh; min-height: 520px; border-radius: 16px; overflow: hidden; background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.08); }
+        .gov-frame iframe { position: relative; width: 100%; height: 100%; border: 0; }
+        .gov-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #6b7280; }
+        .gov-open { display: block; padding: 14px; text-align: center; color: #0a4d68; font-weight: 500; }
     </style>
 </head>
 <body>
@@ -482,9 +494,15 @@
         // ============================================================
         const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyvkGqez5F6uJURf0THfj-Su__2OWqmFkn3o0Xn3LKjr8mdW9nIJN8ZTmjfInZ-Q-dEBw/exec';
 
-        // 維修保養「日檢」改到點檢系統填寫（點檢表 → 鍋爐每日作業檢點表-油爐）
-        const DAILY_CHECK_URL = 'https://script.google.com/macros/s/AKfycbzqXuD2XOVnShMORdN5MxHg7w4Tfvf9aG-g7BJUWheaao1cFD7JxtTk6iHsQ6q4F9o2/exec?formName='
-            + encodeURIComponent('鍋爐每日作業檢點表-油爐(事件)');
+        // 政府檢查：直接嵌入「點檢系統」的表單，欄位與資料都在試算表「點檢表」，兩邊共用同一份
+        // form 必須與「點檢表設定」的表單名稱完全相同
+        const INSPECTION_URL = 'https://script.google.com/macros/s/AKfycbzqXuD2XOVnShMORdN5MxHg7w4Tfvf9aG-g7BJUWheaao1cFD7JxtTk6iHsQ6q4F9o2/exec';
+        const GOV_FORMS = [
+            { key: 'boilerDaily',   icon: '🔥', form: '鍋爐每日作業檢點表-油爐(事件)' },
+            { key: 'boilerMonthly', icon: '📋', form: '鍋爐每月定期檢查-油爐(月)' },
+            { key: 'tankMonthly',   icon: '🛢️', form: '儲油槽月點檢(月)' }
+        ];
+        const govUrl = f => INSPECTION_URL + '?formName=' + encodeURIComponent(f.form);
 
         // 員工資料庫
         const EMPLOYEE_DATABASE = {
@@ -515,6 +533,16 @@
                 waterQuality: '💧 水質檢查',
                 chemicalRecord: '💊 加藥記錄',
                 maintenance: '🔧 維修保養',
+                gov: '🏛️ 政府檢查',
+                careItems: '保養項目',
+                boilerDaily: '油爐日檢',
+                boilerDailyWhen: '開爐前',
+                boilerMonthly: '油爐月檢',
+                boilerMonthlyWhen: '每月',
+                tankMonthly: '油槽月檢',
+                tankMonthlyWhen: '每月',
+                openNew: '另開視窗',
+                loadingForm: '表單載入中…',
                 oilStart: '油量起',
                 oilEnd: '油量訖',
                 water: '用水量',
@@ -561,6 +589,16 @@
                 waterQuality: '💧 Kiểm tra nước',
                 chemicalRecord: '💊 Hồ sơ hóa chất',
                 maintenance: '🔧 Bảo trì',
+                gov: '🏛️ Kiểm tra theo luật',
+                careItems: 'Hạng mục bảo dưỡng',
+                boilerDaily: 'Lò dầu - ngày',
+                boilerDailyWhen: 'Trước khi chạy lò',
+                boilerMonthly: 'Lò dầu - tháng',
+                boilerMonthlyWhen: 'Hàng tháng',
+                tankMonthly: 'Bồn dầu - tháng',
+                tankMonthlyWhen: 'Hàng tháng',
+                openNew: 'Mở cửa sổ mới',
+                loadingForm: 'Đang tải…',
                 oilStart: 'Dầu đầu',
                 oilEnd: 'Dầu cuối',
                 water: 'Lượng nước',
@@ -607,6 +645,16 @@
                 waterQuality: '💧 ตรวจสอบน้ำ',
                 chemicalRecord: '💊 บันทึกสารเคมี',
                 maintenance: '🔧 บำรุงรักษา',
+                gov: '🏛️ ตรวจตามกฎหมาย',
+                careItems: 'รายการบำรุงรักษา',
+                boilerDaily: 'เตาน้ำมัน รายวัน',
+                boilerDailyWhen: 'ก่อนเดินเตา',
+                boilerMonthly: 'เตาน้ำมัน รายเดือน',
+                boilerMonthlyWhen: 'ทุกเดือน',
+                tankMonthly: 'ถังน้ำมัน รายเดือน',
+                tankMonthlyWhen: 'ทุกเดือน',
+                openNew: 'เปิดหน้าต่างใหม่',
+                loadingForm: 'กำลังโหลด…',
                 oilStart: 'น้ำมันเริ่มต้น',
                 oilEnd: 'น้ำมันสิ้นสุด',
                 water: 'ปริมาณน้ำ',
@@ -772,7 +820,8 @@
                     { type: 'operation', label: this.t('operationRecord') },
                     { type: 'water', label: this.t('waterQuality') },
                     { type: 'chemical', label: this.t('chemicalRecord') },
-                    { type: 'maintenance', label: this.t('maintenance') }
+                    { type: 'maintenance', label: this.t('maintenance') },
+                    { type: 'gov', label: this.t('gov') }
                 ];
 
                 document.getElementById('root').innerHTML = `
@@ -805,6 +854,7 @@
                             `).join('')}
                         </div>
 
+                        ${this.currentType === 'gov' ? this.renderGov() : `
                         <div class="form-card">
                             <form id="dataForm">
                                 ${this.renderFormContent()}
@@ -816,8 +866,11 @@
                                 </div>
                             </form>
                         </div>
+                        `}
                     </div>
                 `;
+
+                if (this.currentType === 'gov') return;
 
                 document.getElementById('dataForm').addEventListener('submit', (e) => this.handleSubmit(e));
                 
@@ -839,7 +892,7 @@
                 switch(this.currentType) {
                     case 'operation':
                         return `
-                            <div class="form-title">📊 ${this.t('operationRecord')}</div>
+                            <div class="form-title">${this.t('operationRecord')}</div>
                             
                             <div class="form-row">
                                 <div class="form-group">
@@ -886,7 +939,7 @@
 
                     case 'water':
                         return `
-                            <div class="form-title">💧 ${this.t('waterQuality')}</div>
+                            <div class="form-title">${this.t('waterQuality')}</div>
                             
                             <div class="form-row">
                                 <div class="form-group">
@@ -907,7 +960,7 @@
 
                     case 'chemical':
                         return `
-                            <div class="form-title">💊 ${this.t('chemicalRecord')}</div>
+                            <div class="form-title">${this.t('chemicalRecord')}</div>
                             
                             <div class="form-group">
                                 <label class="form-label">${this.t('chemicalType')} <span class="required">*</span></label>
@@ -937,7 +990,7 @@
 
                     case 'maintenance':
                         return `
-                            <div class="form-title">🔧 ${this.t('maintenance')}</div>
+                            <div class="form-title">${this.t('maintenance')}</div>
                             
                             <div class="form-group">
                                 <label class="form-label">${this.t('maintenanceType')} <span class="required">*</span></label>
@@ -952,11 +1005,11 @@
                             </div>
 
                             <div class="form-group">
-                                <label class="form-label">${this.t('items')} <span class="required">*</span></label>
+                                <label class="form-label"><span id="itemsLabel">${this.t('items')}</span> <span class="required">*</span></label>
                                 <input type="text" id="items" class="form-input" placeholder="" required>
                             </div>
 
-                            <div class="form-group">
+                            <div class="form-group" id="nextDateGroup" hidden>
                                 <label class="form-label">${this.t('nextDate')}</label>
                                 <input type="date" id="nextDate" class="form-input">
                             </div>
@@ -964,11 +1017,43 @@
                 }
             }
 
-            // 選「日檢」直接跳到點檢系統的油爐每日作業檢點表
+            // 維修保養選「日檢」「月檢」→ 直接跳到政府檢查的油爐檢點表，不重複填
             onMaintenanceTypeChange(select) {
-                if (select.value !== '日檢') return;
-                select.value = '';
-                window.location.href = DAILY_CHECK_URL;
+                const key = { '日檢': 'boilerDaily', '月檢': 'boilerMonthly' }[select.value];
+                if (key) return this.openGov(key);
+
+                // 只有保養才有下次日期；維修是故障，無法預期下次時間
+                const isRepair = ['故障維修', '緊急維修'].includes(select.value);
+                const showNext = !!select.value && !isRepair;
+                document.getElementById('nextDateGroup').hidden = !showNext;
+                if (!showNext) document.getElementById('nextDate').value = '';
+                document.getElementById('itemsLabel').textContent = this.t(showNext ? 'careItems' : 'items');
+            }
+
+            openGov(key) {
+                this.govKey = key;
+                this.currentType = 'gov';
+                this.renderMain();
+            }
+
+            renderGov() {
+                const cur = GOV_FORMS.find(f => f.key === this.govKey) || GOV_FORMS[0];
+                return `
+                    <div class="gov-tabs">
+                        ${GOV_FORMS.map(f => `
+                            <button type="button" class="gov-btn ${f.key === cur.key ? 'active' : ''}" onclick="app.openGov('${f.key}')">
+                                <span class="gov-icon">${f.icon}</span>
+                                <span>${this.t(f.key)}</span>
+                                <small>${this.t(f.key + 'When')}</small>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="gov-frame">
+                        <div class="gov-loading">${this.t('loadingForm')}</div>
+                        <iframe src="${govUrl(cur)}" title="${this.t(cur.key)}"></iframe>
+                    </div>
+                    <a class="gov-open" href="${govUrl(cur)}" target="_blank" rel="noopener">↗ ${this.t('openNew')}</a>
+                `;
             }
 
             async handleSubmit(e) {
