@@ -1,5 +1,5 @@
 // Service Worker for Boiler Management System PWA
-const CACHE_NAME = 'boiler-management-v1.0.3';
+const CACHE_NAME = 'boiler-management-v1.0.4';
 const urlsToCache = [
   '/boiler/',
   '/boiler/index.html',
@@ -16,7 +16,8 @@ self.addEventListener('install', event => {
     caches.open(CACHE_NAME)
       .then(cache => {
         console.log('[Service Worker] Caching app shell');
-        return cache.addAll(urlsToCache);
+        // cache: 'reload' 確保存進來的是最新檔，不是瀏覽器留著的舊檔
+        return cache.addAll(urlsToCache.map(u => u.startsWith('/') ? new Request(u, { cache: 'reload' }) : u));
       })
       .catch(err => {
         console.error('[Service Worker] Cache error:', err);
@@ -48,6 +49,25 @@ self.addEventListener('fetch', event => {
   // 跳過 Google Apps Script API 請求，這些必須即時
   if (event.request.url.includes('script.google.com') || 
       event.request.url.includes('script.googleusercontent.com')) {
+    return;
+  }
+
+  // 網頁本身：先抓最新版，離線時才用快取（更新後手機立即生效）
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request.url, { cache: 'no-cache' })
+        .then(response => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.put(event.request.url, copy)));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request, { ignoreSearch: true }).then(cached => cached ||
+          new Response('離線模式 - Offline Mode - โหมดออฟไลน์', {
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          })))
+    );
     return;
   }
 
