@@ -1,5 +1,5 @@
 // Service Worker for Boiler Management System PWA
-const CACHE_NAME = 'boiler-management-v1.0.6';
+const CACHE_NAME = 'boiler-management-v1.0.7';
 const urlsToCache = [
   '/boiler/',
   '/boiler/index.html',

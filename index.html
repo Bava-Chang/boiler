@@ -404,6 +404,7 @@
         .trend-tabs button.active { background: #088395; color: #fff; font-weight: 700; }
         .trend-note { margin: 0 0 8px; font-size: 13px; color: var(--text-secondary); }
         .trend-note.demo { color: #fbbf24; font-weight: 700; }
+        .badge-warning { background: rgba(245,158,11,.2); color: #fbbf24; }
     </style>
 </head>
 <body>
@@ -480,7 +481,7 @@
                 <div class="stat-value" id="statWaterFuelRatio">—</div>
                 <div class="stat-unit" id="unit3">L水/L油</div>
                 <div class="stat-footer">
-                    <span>(28-32)</span>
+                    <span>(11-14)</span>
                 </div>
             </div>
 
@@ -640,7 +641,7 @@
                 label2: '今日用水',
                 label3: '水煤比',
                 label4: '運行時間',
-                label5: '燃燒效率',
+                label5: '鍋爐效率（推估）',
                 unit1: '刻度（公秉）',
                 unit2: '公升 (L)',
                 unit3: 'L水/L油',
@@ -693,7 +694,7 @@
                 label2: 'Lượng nước hôm nay',
                 label3: 'Tỷ lệ nước/dầu',
                 label4: 'Thời gian hoạt động',
-                label5: 'Hiệu suất đốt',
+                label5: 'Hiệu suất lò (ước tính)',
                 unit1: 'vạch (kL)',
                 unit2: 'lít (L)',
                 unit3: 'L nước/L dầu',
@@ -746,7 +747,7 @@
                 label2: 'การใช้น้ำวันนี้',
                 label3: 'อัตราส่วนน้ำ/น้ำมัน',
                 label4: 'เวลาทำงาน',
-                label5: 'ประสิทธิภาพการเผาไหม้',
+                label5: 'ประสิทธิภาพหม้อไอน้ำ (ประมาณ)',
                 unit1: 'ขีด (kL)',
                 unit2: 'ลิตร (L)',
                 unit3: 'L น้ำ/L น้ำมัน',
@@ -867,7 +868,7 @@
                 const d = json.data || {};
                 
                 document.getElementById('statWaterUsage').textContent = (d.waterUsage ?? 0).toLocaleString();
-                document.getElementById('statWaterFuelRatio').textContent = (d.avgWaterFuelRatio ?? 0).toFixed(1);
+                document.getElementById('statWaterFuelRatio').textContent = d.avgWaterFuelRatio ? d.avgWaterFuelRatio.toFixed(1) : '—';
                 document.getElementById('statRuntime').textContent = (d.runtime ?? 0).toFixed(1);
                 document.getElementById('statEfficiency').textContent = d.efficiency ? d.efficiency.toFixed(1) : '—';
                 
@@ -900,7 +901,7 @@
                         String(ts.getHours()).padStart(2,'0') + ':' +
                         String(ts.getMinutes()).padStart(2,'0')) : '';
                     const status = r['狀態'] || '';
-                    const badgeClass = status === '正常' ? 'badge-success' : 'badge-success';
+                    const badgeClass = status === '正常' ? 'badge-success' : 'badge-warning';
                     return `<tr>
                         <td>${tsStr}</td>
                         <td>${r['操作員'] || ''}</td>

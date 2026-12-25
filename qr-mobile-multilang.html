@@ -899,7 +899,7 @@
                 
                 if (oilConsumption > 0 && water > 0) {
                     const ratio = (water / oilConsumption).toFixed(2);
-                    const isOptimal = ratio >= 28 && ratio <= 32;
+                    const isOptimal = ratio >= 11 && ratio <= 14;
                     
                     return {
                         ratio: ratio,
@@ -924,7 +924,7 @@
                         <div class="calc-unit">${this.t('literPerLiter')}</div>
                         <div class="calc-status ${calc.status}">
                             ${calc.isOptimal ? '✓ ' + this.t('optimal') : '⚠ ' + this.t('warning')}
-                            (28-32)
+                            (11-14)
                         </div>
                     `;
                     display.style.display = 'block';
