@@ -482,6 +482,10 @@
         // ============================================================
         const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyvkGqez5F6uJURf0THfj-Su__2OWqmFkn3o0Xn3LKjr8mdW9nIJN8ZTmjfInZ-Q-dEBw/exec';
 
+        // 維修保養「日檢」改到點檢系統填寫（點檢表 → 鍋爐每日作業檢點表-油爐）
+        const DAILY_CHECK_URL = 'https://script.google.com/macros/s/AKfycbzqXuD2XOVnShMORdN5MxHg7w4Tfvf9aG-g7BJUWheaao1cFD7JxtTk6iHsQ6q4F9o2/exec?formName='
+            + encodeURIComponent('鍋爐每日作業檢點表-油爐(事件)');
+
         // 員工資料庫
         const EMPLOYEE_DATABASE = {
             'A001': { name: 'Nguyễn Văn A', nationality: 'vi', language: 'vi' },
@@ -523,8 +527,6 @@
                 literPerLiter: 'L水/L油',
                 phValue: 'pH值',
                 hardness: '硬度',
-                chloride: '氯離子',
-                conductivity: '電導率',
                 standard: '標準',
                 chemicalType: '藥劑類型',
                 amount: '加藥量',
@@ -571,8 +573,6 @@
                 literPerLiter: 'L nước/L dầu',
                 phValue: 'Giá trị pH',
                 hardness: 'Độ cứng',
-                chloride: 'Clo',
-                conductivity: 'Độ dẫn',
                 standard: 'Tiêu chuẩn',
                 chemicalType: 'Loại hóa chất',
                 amount: 'Số lượng',
@@ -619,8 +619,6 @@
                 literPerLiter: 'L น้ำ/L น้ำมัน',
                 phValue: 'ค่า pH',
                 hardness: 'ความกระด้าง',
-                chloride: 'คลอไรด์',
-                conductivity: 'การนำไฟฟ้า',
                 standard: 'มาตรฐาน',
                 chemicalType: 'ประเภทสารเคมี',
                 amount: 'จำนวน',
@@ -905,25 +903,6 @@
                                     <div class="helper-text">${this.t('standard')}: <100</div>
                                 </div>
                             </div>
-
-                            <div class="form-row">
-                                <div class="form-group">
-                                    <label class="form-label">${this.t('chloride')} <span class="required">*</span></label>
-                                    <div class="input-unit">
-                                        <input type="number" id="chloride" class="form-input" placeholder="0" required>
-                                        <span class="unit">ppm</span>
-                                    </div>
-                                    <div class="helper-text">${this.t('standard')}: <50</div>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label">${this.t('conductivity')} <span class="required">*</span></label>
-                                    <div class="input-unit">
-                                        <input type="number" id="conductivity" class="form-input" placeholder="0" required>
-                                        <span class="unit">μS/cm</span>
-                                    </div>
-                                    <div class="helper-text">${this.t('standard')}: <250</div>
-                                </div>
-                            </div>
                         `;
 
                     case 'chemical':
@@ -962,7 +941,7 @@
                             
                             <div class="form-group">
                                 <label class="form-label">${this.t('maintenanceType')} <span class="required">*</span></label>
-                                <select id="type" class="form-select" required>
+                                <select id="type" class="form-select" required onchange="app.onMaintenanceTypeChange(this)">
                                     <option value="">${this.t('selectType')}</option>
                                     <option value="日檢">${this.t('dailyCheck')}</option>
                                     <option value="週檢">${this.t('weeklyCheck')}</option>
@@ -983,6 +962,13 @@
                             </div>
                         `;
                 }
+            }
+
+            // 選「日檢」直接跳到點檢系統的油爐每日作業檢點表
+            onMaintenanceTypeChange(select) {
+                if (select.value !== '日檢') return;
+                select.value = '';
+                window.location.href = DAILY_CHECK_URL;
             }
 
             async handleSubmit(e) {
@@ -1063,7 +1049,7 @@
                     case 'operation':
                         return ['oilStart', 'oilEnd', 'water', 'runtime', 'note'];
                     case 'water':
-                        return ['ph', 'hardness', 'chloride', 'conductivity'];
+                        return ['ph', 'hardness'];
                     case 'chemical':
                         return ['type', 'amount', 'note'];
                     case 'maintenance':
